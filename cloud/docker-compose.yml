@@ -1,0 +1,14 @@
+# Your own private storage (MinIO), on your own network. Pictures do not leave the building.
+#   export INSPECTRA_S3_KEY=... INSPECTRA_S3_SECRET=...   (choose your own, 12+ characters)
+#   docker compose -f cloud/docker-compose.yml up -d
+# Then in config/default.yaml: cloud.enabled: true, endpoint_url: http://localhost:9000
+services:
+  storage:
+    image: minio/minio
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${INSPECTRA_S3_KEY:?set INSPECTRA_S3_KEY}
+      MINIO_ROOT_PASSWORD: ${INSPECTRA_S3_SECRET:?set INSPECTRA_S3_SECRET}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["pictures:/data"]
+volumes: {pictures: {}}

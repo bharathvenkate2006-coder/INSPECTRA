@@ -1,0 +1,18 @@
+# Card profile for a protected card, also the template for your own cards. The electrical
+# values are deliberately empty. Get them from the card's owner.
+id: protected_card
+name: Protected card (template)
+stage: assembled              # assembled or bare
+allow_cloud: false            # owner's permission to send pictures off this network
+allow_copy: false             # owner's permission to make a copper map (it shows how the circuit is built)
+two_sided: true               # the copper map needs a bare board with copper on both sides
+pad_finish: gold              # colour of bare pads: gold (or copper), or silver
+size_mm: null                 # board size, needed only to load a bare board from Gerber alone
+design:                       # optional files, paths relative to this folder
+  gerber: null
+  pick_and_place: null
+power:                        # the power-up test refuses to run while any value is null
+  voltage_v: null
+  current_limit_a: null
+  normal_current_a: null
+  connector_pins: null

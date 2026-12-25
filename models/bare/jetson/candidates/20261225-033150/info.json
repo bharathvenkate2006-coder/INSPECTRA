@@ -1,0 +1,43 @@
+{
+ "kind": "bare",
+ "device": "jetson",
+ "base": "yolo11s.pt",
+ "names": [
+  "mouse_bite",
+  "spur",
+  "missing_hole",
+  "short",
+  "open_circuit",
+  "spurious_copper"
+ ],
+ "imgsz": 640,
+ "test": {
+  "precision": 0.8498,
+  "recall": 0.9325,
+  "map50": 0.9022,
+  "map50_95": 0.3963,
+  "per_class_ap50": {
+   "mouse_bite": 0.991,
+   "spur": 0.963,
+   "missing_hole": 0.9354,
+   "short": 0.5986,
+   "open_circuit": 0.9827,
+   "spurious_copper": 0.9423
+  }
+ },
+ "other_formats": {},
+ "current_on_same_test": null,
+ "compared_with": null,
+ "cards": [],
+ "trained_at": "2026-12-25T03:31:49",
+ "epochs_run": 15,
+ "pictures": {
+  "train": 3603,
+  "val": 248,
+  "test": 965
+ },
+ "files": [],
+ "sha256": {
+  "model.onnx": "077e2c09e3d1fd490fe7e760feb6319ea532bb31f77c35d0e241cd8fe14e26c3"
+ }
+}

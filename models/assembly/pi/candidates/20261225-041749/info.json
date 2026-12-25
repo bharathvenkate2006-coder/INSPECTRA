@@ -1,0 +1,59 @@
+{
+ "kind": "assembly",
+ "device": "pi",
+ "base": "yolo11n.pt",
+ "names": [
+  "dry_joint",
+  "incorrect_installation",
+  "pcb_damage",
+  "short_circuit"
+ ],
+ "imgsz": 480,
+ "test": {
+  "precision": 0.6242,
+  "recall": 0.3751,
+  "map50": 0.3591,
+  "map50_95": 0.2578,
+  "per_class_ap50": {
+   "dry_joint": 0.3314,
+   "incorrect_installation": 0.9023,
+   "pcb_damage": 0.0028,
+   "short_circuit": 0.2
+  }
+ },
+ "other_formats": {
+  "int8": {
+   "precision": 0.6198,
+   "recall": 0.4064,
+   "map50": 0.3692,
+   "map50_95": 0.2618,
+   "per_class_ap50": {
+    "dry_joint": 0.3299,
+    "incorrect_installation": 0.8977,
+    "pcb_damage": 0.0016,
+    "short_circuit": 0.2476
+   }
+  }
+ },
+ "current_on_same_test": null,
+ "compared_with": null,
+ "cards": [],
+ "trained_at": "2026-12-25T04:17:49",
+ "epochs_run": 70,
+ "pictures": {
+  "train": 128,
+  "val": 25,
+  "test": 36
+ },
+ "files": [
+  "model_int8.onnx",
+  "model.ncnn.param",
+  "model.ncnn.bin"
+ ],
+ "sha256": {
+  "model.ncnn.bin": "e9ddee2c63d2acd433a5502f8f2ec98686db6d7e447a62a32f71d298acb5813b",
+  "model.ncnn.param": "5b647c5b0a27b297a5fe6bb953cd602e0f9e95e9a9a2fd7381d9e3815b7e8c9e",
+  "model.onnx": "41c2ecb0014329be75dfbf008b537172cf5c179a451ba5af91232bf7a64fce10",
+  "model_int8.onnx": "64cbf26d44e3c8dcc23e06b57c6f747c7c696bffb06487168cec792b9264b190"
+ }
+}

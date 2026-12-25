@@ -1,0 +1,39 @@
+{
+ "kind": "assembly",
+ "device": "jetson",
+ "base": "yolo11s.pt",
+ "names": [
+  "dry_joint",
+  "incorrect_installation",
+  "pcb_damage",
+  "short_circuit"
+ ],
+ "imgsz": 640,
+ "test": {
+  "precision": 0.6838,
+  "recall": 0.3526,
+  "map50": 0.3616,
+  "map50_95": 0.2632,
+  "per_class_ap50": {
+   "dry_joint": 0.2703,
+   "incorrect_installation": 0.8624,
+   "pcb_damage": 0.0008,
+   "short_circuit": 0.3128
+  }
+ },
+ "other_formats": {},
+ "current_on_same_test": null,
+ "compared_with": null,
+ "cards": [],
+ "trained_at": "2026-12-25T04:22:19",
+ "epochs_run": 70,
+ "pictures": {
+  "train": 128,
+  "val": 25,
+  "test": 36
+ },
+ "files": [],
+ "sha256": {
+  "model.onnx": "d2f09ad3598eb89800bc056c66078596f88306a3c9fa93f51121b84223b302fb"
+ }
+}

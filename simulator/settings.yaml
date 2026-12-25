@@ -1,0 +1,18 @@
+# The simulated machine. These values replace the ones in config/default.yaml, so changing
+# the real machine's measurements never changes the simulator, and the other way round.
+data_dir: data/simulator      # simulated results stay apart from real ones
+machine:
+  travel_mm: [300, 200, 60]
+  axes: [X, Y]
+  settle_s: 0
+  homing: false
+overview:
+  size_px: [1500, 1000]
+  image_points: [[0, 0], [1500, 0], [1500, 1000], [0, 1000]]
+  machine_points: [[0, 0], [300, 0], [300, 200], [0, 200]]
+closeup:
+  size_px: [800, 600]
+  fov_mm: [40, 30]
+scan: {min_sharpness: 40, px_per_mm: 20, overlap: 0.15}
+thermal: {duration_s: 60, sample_s: 1.0, fov_mm: [120, 90]}
+cloud: {enabled: false}       # simulated pictures never leave this computer

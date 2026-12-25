@@ -1,0 +1,93 @@
+# INSPECTRA settings for the REAL machine. The simulator has its own file, simulator/settings.yaml.
+# Every value marked MEASURE must be set on your real rig.
+data_dir: data
+owner_file: data/owner.json   # made by: python -m inspectra.owner
+device: auto                  # auto, pi or jetson: decides which model and settings are used
+
+machine:
+  port: /dev/ttyUSB0
+  baud: 115200
+  travel_mm: [300, 200, 60]   # MEASURE: X, Y, Z travel
+  axes: [X, Y]                # add Z when the Z motor is fitted: [X, Y, Z]
+  feed_mm_min: 2500
+  settle_s: 0.25              # wait after a move so the image does not shake
+  homing: false               # true only when limit switches are fitted
+  z_focus_mm: 30              # MEASURE: Z height with sharp focus (used only with Z)
+
+overview:                     # fixed overhead camera, sees the whole bed
+  source: 1                   # OpenCV index, or picamera:1
+  size_px: [1500, 1000]
+  # Four image points (px) and the machine positions (mm) they correspond to. MEASURE.
+  image_points: [[0, 0], [1500, 0], [1500, 1000], [0, 1000]]
+  machine_points: [[0, 0], [300, 0], [300, 200], [0, 200]]
+
+closeup:                      # moving camera on the CNC
+  source: picamera:0          # Raspberry Pi: picamera:0, Jetson: csi:0, USB camera: 0
+  size_px: [800, 600]
+  fov_mm: [40, 30]            # MEASURE: area seen by one picture
+
+lights:                       # Raspberry Pi GPIO PWM pins (through MOSFETs)
+  low_angle_pin: 18
+  high_angle_pin: 13
+  jetson_pins: [12, 13]       # BCM numbers used instead on a Jetson; both must be PWM pins
+  low_angle: 0.6
+  high_angle: 0.6
+
+scan:
+  overlap: 0.15
+  px_per_mm: 20
+  smart: true                 # skip tiles where the design has nothing to inspect
+  min_sharpness: 40           # below this the picture is retaken, then marked REVIEW
+  retries: 2
+  max_correction_mm: 4.0      # larger position error stops the scan
+  repeat_mm: 0.4              # MEASURE: how exactly the CNC returns to a place
+  max_angle_deg: 8            # a card lying more crooked than this is refused
+  recenter_mm: 1.0            # above this the CNC moves again to the corrected place
+
+checks:
+  part_min_score: 0.55
+  part_shift_mm: 0.5
+  part_rotation_deg: 6
+  diff_threshold: 26          # lower finds fainter faults but sends more cards to REVIEW
+  diff_min_area_mm2: 0.15
+  copper_tolerance_mm: 0.2
+  copper_min_area_mm2: 0.08
+  anomaly_margin: 1.25        # times the highest score seen on good boards
+  anomaly_edge_mm: 2.0        # outer strip judged by the difference check only
+  yolo_conf: 0.35
+  yolo_alone_conf: 0.60       # YOLO without support from another check -> REVIEW
+
+thermal:
+  duration_s: 60
+  sample_s: 1.0
+  hot_delta_c: 6.0            # hotter than the good card by this much
+  cold_delta_c: 5.0           # cooler than the good card by this much
+  relative: 0.35              # and by at least this fraction of the good card's rise
+  abort_c: 85                 # switches power off at this temperature
+  fov_mm: [120, 90]           # MEASURE: area seen by the MLX90640
+  supply_port: null           # address of a programmable (SCPI) power supply, e.g. /dev/ttyACM0
+
+models:
+  dir: models
+  bare: bare
+  assembly: assembly
+
+training:                     # one model for each kind of computer
+  pi:     {base: yolo11n.pt, imgsz: 480, batch: 8, epochs: 20}
+  jetson: {base: yolo11s.pt, imgsz: 640, batch: 8, epochs: 15}
+  small_set_epochs: 120       # used when there are fewer than 500 pictures
+  min_gain: 0.0               # new mAP50 must exceed the current one by more than this
+
+cloud:
+  enabled: false              # keep false until the card's owner approves in writing
+  endpoint_url: null          # S3-compatible address; null = Amazon S3
+  bucket: inspectra-training
+  prefix: station-01
+  auto:
+    send: true                # when the cloud is enabled: send checked pictures by itself
+    check_min: 10             # minutes between looks at the cloud
+    retrain_after: 100        # the cloud retrains after this many new checked pictures
+  # A new model is never downloaded by itself. The authority owner approves it on the Models page.
+  # Keys are read only from INSPECTRA_S3_KEY and INSPECTRA_S3_SECRET, never from this file.
+
+server: {host: 127.0.0.1, port: 8000}

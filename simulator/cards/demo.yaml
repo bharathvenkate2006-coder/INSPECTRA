@@ -1,0 +1,7 @@
+# Simulated card for demonstrations. These values belong to no real card.
+id: demo
+name: Demo card (simulated)
+stage: assembled
+allow_cloud: false
+design: {gerber: null, pick_and_place: demo_files/demo_parts.csv}
+power: {voltage_v: 5.0, current_limit_a: 1.0, normal_current_a: 0.42, connector_pins: "simulated"}

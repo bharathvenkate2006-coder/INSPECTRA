@@ -1,0 +1,10 @@
+# Station (Raspberry Pi, or a PC with the simulator)
+numpy
+opencv-python
+pyyaml
+onnxruntime
+fastapi
+uvicorn[standard]
+pyserial
+reportlab
+boto3

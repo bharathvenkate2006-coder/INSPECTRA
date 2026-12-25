@@ -1,0 +1,17 @@
+Designator,Package,Mid X,Mid Y,Rotation,Layer
+U1,SOIC-16,50mm,35.0mm,0,Top
+U2,SOIC-8,24mm,50.0mm,0,Top
+U3,SOIC-8,78mm,22.0mm,0,Top
+Q1,TO-252,14mm,22.0mm,0,Top
+C1,CAP-8,14mm,37.0mm,0,Top
+C2,CAP-8,88mm,50.0mm,0,Top
+D1,SMA,30mm,13.0mm,0,Top
+J1,CONN,50mm,7.0mm,0,Top
+R1,1206,38mm,55.0mm,0,Top
+R2,1206,46mm,55.0mm,0,Top
+R3,1206,54mm,55.0mm,0,Top
+R4,1206,62mm,55.0mm,0,Top
+R5,1206,70mm,40.0mm,0,Top
+R6,1206,32mm,30.0mm,0,Top
+C3,1206,66mm,28.0mm,0,Top
+C4,1206,34mm,40.0mm,0,Top

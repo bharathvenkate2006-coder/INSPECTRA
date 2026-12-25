@@ -1,0 +1,11 @@
+# Extra, on the training computer only
+torch
+torchvision
+ultralytics
+onnx
+onnxslim
+pyarrow
+pytest
+httpx
+ncnn
+pnnx

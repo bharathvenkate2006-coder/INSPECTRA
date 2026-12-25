@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+runs/
+*.pt
+.env
+.pytest_cache/
+
+# private: never publish
+config/cards/private_*
+docs/private/
+HANDOFF*
+*.zip

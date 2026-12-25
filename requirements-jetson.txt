@@ -1,0 +1,12 @@
+# Jetson, INSTEAD of requirements.txt. Not listed on purpose:
+#   onnxruntime-gpu: the normal pip package has no Jetson GPU build; install NVIDIA's wheel for your JetPack
+#   opencv: use the one that comes with JetPack, because pip's has no GStreamer camera support
+numpy<2
+pyyaml
+fastapi
+uvicorn[standard]
+pyserial
+reportlab
+boto3
+Jetson.GPIO
+adafruit-circuitpython-mlx90640

@@ -1,0 +1,8 @@
+# Simulated bare board. It is checked from its Gerber file alone; no good board is needed.
+id: demo_bare
+name: Demo bare board (simulated)
+stage: bare
+allow_cloud: false
+size_mm: [100, 70]            # with a Gerber file and a size, "Teach" loads the design without a scan
+design: {gerber: demo_files/demo_copper.gbr, pick_and_place: null}
+power: {voltage_v: null, current_limit_a: null, normal_current_a: null, connector_pins: null}

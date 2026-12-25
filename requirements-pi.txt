@@ -1,0 +1,4 @@
+# Extra, on the Raspberry Pi only. Install picamera2 with: sudo apt install python3-picamera2
+gpiozero
+adafruit-circuitpython-mlx90640
+ncnn
