@@ -1,10 +1,10 @@
-# Simulated two-sided bare board for the copper map. Its connections are invented.
+# Simulated two-sided bare board for the connection list. Its connections are invented.
 id: demo_two_sided
 name: Demo two-sided board (simulated)
 stage: bare
 two_sided: true
-allow_copy: true              # permission to make a copper map
+allow_copy: true              # permission to make a connection list
 allow_cloud: false
 size_mm: null
-design: {gerber: null, pick_and_place: null}
+design: {gerber: null, pick_and_place: demo_files/two_sided_parts.csv}
 power: {voltage_v: null, current_limit_a: null, normal_current_a: null, connector_pins: null}

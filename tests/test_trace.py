@@ -1,14 +1,29 @@
 import cv2
 import numpy as np
 import pytest
+from inspectra import netlist
 from inspectra.board import BoardPose
 from inspectra.config import load_card
+from inspectra.design import read_pick_and_place
 from inspectra.pipeline import Inspector
 from inspectra.trace import TraceError, connect, read_side, to_csv
 from simulator import sim_config
 from simulator.machine import SimHardware
-from simulator.two_sided import DEMO, PPM, Board, errors
+from simulator.two_sided import CIRCUIT, CIRCUIT_PARTS, PPM, SIZE, Board, CircuitBoard, errors, write_parts
 from simulator.world import SimWorld
+
+
+WANT = {frozenset(n) for n in CIRCUIT}
+
+
+def named(n): return {frozenset(f"{p['ref']}.{p['pin']}" for p in k["pins"]) for k in n["nets"] if len(k["pins"]) > 1}
+
+
+@pytest.fixture(scope="module")
+def circuit(tmp_path_factory):
+    f = tmp_path_factory.mktemp("parts") / "parts.csv"; write_parts(f)
+    b = CircuitBoard()
+    return b, b.draw("top"), b.draw("bottom"), [(p, "top") for p in read_pick_and_place(f, SIZE[1])]
 
 
 @pytest.mark.parametrize("style,light,pours,pitch,width", [("copper", 0, (), 1.6, .5), ("green", 0, (), 1.2, .25), ("green", .5, (), 1.6, .5),
@@ -56,7 +71,7 @@ def test_silver_pads_are_copper_only_when_the_profile_says_so():
 
 def machine(tmp, side, seed, board=None, pose=None):
     cfg = sim_config(data_dir=str(tmp), models__dir=str(tmp / "none"))
-    pic = (board or Board(DEMO)).draw(side, "green", text=True, seed=seed, pour=side == "bottom")
+    pic = (board or CircuitBoard()).draw(side, "green", text=True, seed=seed, pour=side == "bottom")
     return Inspector(cfg, SimHardware(cfg, SimWorld(cfg, stage="bare", seed=seed, picture=pic, pose=pose)))
 
 
@@ -67,8 +82,9 @@ def test_both_sides_through_the_whole_machine(tmp_path):
     r = machine(tmp_path, "bottom", 2, pose=BoardPose(110, 70, -4.0, 80, 50)).trace_side(card, "bottom")
     f = tmp_path / "trace/demo_two_sided"
     with np.load(f / "nets.npz") as z: numbers = {s: z[s] for s in ("top", "bottom")}
-    assert errors(Board(DEMO), r, numbers, ("bottom",)) == [] and r["fit_mm"] < .25
-    assert (f / "connections.csv").read_text() == to_csv(r) and len(to_csv(r).splitlines()) == 1 + sum(len(n["points"]) for n in r["nets"])
+    assert errors(CircuitBoard(), r, numbers, ("bottom",)) == [] and r["fit_mm"] < .25
+    assert named(r["netlist"]) == WANT and r["netlist"]["doubts"] == []
+    assert (f / "connections.csv").read_text() == netlist.to_csv(r["netlist"]) and not list(f.glob("map_*.png"))
     machine(tmp_path, "top", 3).trace_side(card, "top")
     assert not (f / "result.json").exists()                     # the old map is gone once a new board starts
 
@@ -94,18 +110,17 @@ def test_dashboard_routes(tmp_path):
                 time.sleep(.1)
                 if not c.get("/api/state").json()["busy"]: break
         r = c.get("/api/trace/demo_two_sided").json()
-        assert len([n for n in r["nets"] if len(n["points"]) > 1]) == len(Board(DEMO).nets)
+        assert named(r["netlist"]) == WANT
         assert sum(n["area"] for n in r["nets"]) == 1                 # the ground area on the bottom
-        assert c.get("/api/trace/demo_two_sided/both.png").status_code == c.get("/api/trace/demo_two_sided/both.png?net=1").status_code == 200
-        assert c.get("/api/trace/demo_two_sided/top.png?net=1").headers["content-type"] == "image/png"
-        assert c.get("/api/trace/demo_two_sided/connections.csv").text.startswith("net,point,side")
+        assert c.get("/api/trace/demo_two_sided/both.png").status_code == 404                  # the coloured map is gone
+        assert c.get("/api/trace/demo_two_sided/connections.csv").text.startswith("net,part,pin,connected_to")
         assert c.post("/api/trace/top-only", json={"card": "protected_card"}).status_code == 403
         c.post("/api/trace/top-only", json={"card": "demo_two_sided"})
         for _ in range(200):
             time.sleep(.1)
             if not c.get("/api/state").json()["busy"]: break
-        assert c.get("/api/trace/demo_two_sided").json()["sides"] == ["top"]
-        assert c.get("/api/trace/demo_two_sided/bottom.png").status_code == 404 and c.get("/api/trace/demo_two_sided/both.png").status_code == 200
+        r = c.get("/api/trace/demo_two_sided").json()
+        assert r["sides"] == ["top"] and any("Only the top side" in d["text"] for d in r["netlist"]["doubts"])
 
 
 def test_lone_pads_on_the_bottom_get_their_own_net():
@@ -130,12 +145,48 @@ def test_one_side_never_joins_wrongly_and_says_what_is_missing():
         assert all(len(o) == 1 for o in owner.values()) and all(p["side"] == "top" for k in r["nets"] for p in k["points"])
 
 
-def test_one_diagram_shows_both_sides_and_a_chosen_net():
-    from inspectra.trace import one_diagram
-    b = Board(0); r, n = connect(b.draw("top"), b.draw("bottom"), PPM); img = one_diagram(r, n, PPM).astype(int)
-    drill = np.zeros(img.shape[:2], np.uint8)
-    for x, y, d in r["drill"]: cv2.circle(drill, (int(x * PPM), int(y * PPM)), int((d / 2 + .3) * PPM), 1, -1)
-    top, bottom = ((n[s] > 0) & (n[o] == 0) & (drill == 0) for s, o in (("top", "bottom"), ("bottom", "top")))
-    assert (img[top][:, 2] > img[top][:, 0] + 80).all() and (img[bottom][:, 0] > img[bottom][:, 2] + 80).all()
-    alone = one_diagram(r, n, PPM, 1).astype(int); other = top & (n["top"] != 1)
-    assert (np.ptp(alone[other], axis=1) < 15).all() and (alone[top & (n["top"] == 1)][:, 2] > 200).all()
+# ---------- parts and pins ----------
+def test_every_pin_is_connected_as_in_the_circuit(circuit):
+    b, top, bottom, parts = circuit
+    r, n = connect(top, bottom, PPM); k = netlist.build(r, n, parts, PPM)
+    assert b.missing == [] and named(k) == WANT and k["doubts"] == [] and not k["turned"]
+    pins = {f"{p['ref']}.{p['pin']}": (p["x"], p["y"]) for q in k["nets"] for p in q["pins"]}
+    for ref, *_, at in CIRCUIT_PARTS:                          # the program's pin table against positions written by hand
+        for pin, (x, y) in at.items(): assert np.hypot(pins[f"{ref}.{pin}"][0] - x, pins[f"{ref}.{pin}"][1] - y) < .3, (ref, pin)
+    lines = netlist.to_csv(k).splitlines()
+    assert len(lines) == 1 + len(pins) and any(l.startswith("N") and ",R1,2,R2.1 U1.3," in l for l in lines)
+
+
+def test_a_board_scanned_upside_down_gives_the_same_list(circuit):
+    _, top, bottom, parts = circuit
+    r, n = connect(cv2.rotate(top, cv2.ROTATE_180), cv2.rotate(bottom, cv2.ROTATE_180), PPM); k = netlist.build(r, n, parts, PPM)
+    assert k["turned"] and named(k) == WANT
+
+
+def test_a_cut_track_and_a_short_change_the_list(circuit):
+    _, top, bottom, parts = circuit
+    bad = top.copy(); cv2.line(bad, (int(27.4 * PPM), int(23.095 * PPM)), (int(27.4 * PPM), int(24.365 * PPM)), (70, 165, 215), 6)       # U1.1 to U1.2
+    r, n = connect(bad, bottom, PPM); nets = named(netlist.build(r, n, parts, PPM))
+    assert any({"U1.1", "U1.2", "J1.3", "U2.3", "R2.2"} <= k for k in nets) and len(WANT - nets) == 2
+
+
+def test_doubts_are_said_aloud(circuit):
+    _, top, bottom, parts = circuit
+    r, n = connect(top, bottom, PPM)
+    import copy
+    wrong = [(copy.copy(p), s) for p, s in parts]
+    for i, (p, _) in enumerate(wrong): p.x, p.y = 12 + 7 * i, 44 - 4 * (i % 3)
+    assert "do not trust" in netlist.build(r, n, wrong, PPM)["doubts"][0]["text"]
+    odd = [(copy.copy(p), s) for p, s in parts]; odd[0][0].package = "MYSTERY"
+    k = netlist.build(r, n, odd, PPM); pins = [p for q in k["nets"] for p in q["pins"] if p["ref"] == "U1"]
+    assert any("not known" in d["text"] and d["ref"] == "U1" for d in k["doubts"]) and all(p["pin"].startswith("?") and not p["sure"] for p in pins)
+    bare, m = connect(np.where(np.indices(top.shape[:2])[1][..., None] < 17.5 * PPM, top, np.uint8([36, 104, 28])).astype(np.uint8), None, PPM)
+    k = netlist.build(bare, m, parts, PPM)
+    assert any("Only the top side" in d["text"] for d in k["doubts"]) and any("no copper" in d["text"] for d in k["doubts"])
+
+
+@pytest.mark.parametrize("name,count", [("R_0805_2012Metric", 2), ("SOIC-8_3.9x4.9mm_P1.27mm", 8), ("TSSOP-16_4.4x5mm_P0.65mm", 16), ("SOT-23-5", 5), ("SOT-23", 3), ("DIP-14_W7.62mm", 14),
+                                        ("PinHeader_1x06_P2.54mm_Vertical", 6), ("PinHeader_2x05_P2.54mm", None), ("QFN-32", None), ("", None)])
+def test_package_names(name, count):
+    layouts, _ = netlist.footprint(name)
+    assert (layouts is None) == (count is None) and (count is None or all(len({p for p, *_ in f}) == count for f in layouts))

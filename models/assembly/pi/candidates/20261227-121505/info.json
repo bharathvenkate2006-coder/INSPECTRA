@@ -1,0 +1,74 @@
+{
+ "kind": "assembly",
+ "device": "pi",
+ "base": "yolo11n.pt",
+ "names": [
+  "insufficient_solder",
+  "excess_solder",
+  "solder_bridge",
+  "solder_void",
+  "missing_component",
+  "shifted_component",
+  "burn",
+  "physical_damage",
+  "oxidation"
+ ],
+ "imgsz": 480,
+ "test": {
+  "precision": 0.5896,
+  "recall": 0.5845,
+  "map50": 0.5719,
+  "map50_95": 0.3164,
+  "per_class_ap50": {
+   "insufficient_solder": 0.9147,
+   "excess_solder": 0.6366,
+   "solder_bridge": 0.8135,
+   "solder_void": 0.7232,
+   "missing_component": 0.9555,
+   "shifted_component": 0.6054,
+   "burn": 0.2901,
+   "physical_damage": 0.126,
+   "oxidation": 0.0818
+  }
+ },
+ "other_formats": {
+  "int8": {
+   "precision": 0.6357,
+   "recall": 0.5126,
+   "map50": 0.5614,
+   "map50_95": 0.3112,
+   "per_class_ap50": {
+    "insufficient_solder": 0.911,
+    "excess_solder": 0.6328,
+    "solder_bridge": 0.8219,
+    "solder_void": 0.7172,
+    "missing_component": 0.9395,
+    "shifted_component": 0.5572,
+    "burn": 0.3136,
+    "physical_damage": 0.0787,
+    "oxidation": 0.0811
+   }
+  }
+ },
+ "current_on_same_test": null,
+ "compared_with": null,
+ "cards": [],
+ "trained_at": "2026-12-27T12:15:05",
+ "epochs_run": 60,
+ "pictures": {
+  "train": 3013,
+  "val": 165,
+  "test": 321
+ },
+ "files": [
+  "model_int8.onnx",
+  "model.ncnn.param",
+  "model.ncnn.bin"
+ ],
+ "sha256": {
+  "model.ncnn.bin": "ab24ef64246fa722d2ff08914559b249afc39414676160eff65418a156676170",
+  "model.ncnn.param": "c6b07ed8929921c89e48bfa90f724d0368f30e8d194c7f173475331056b2c15c",
+  "model.onnx": "9d94c7d537e518d0a72e2dbb53ce1bc454dc67b140ae7a2dc9290fe21a3beb82",
+  "model_int8.onnx": "67eb32496c51c50b45f0113d03ed38024ed6ea76fb37eed829cf1c8ba3f2d656"
+ }
+}

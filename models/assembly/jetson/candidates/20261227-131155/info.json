@@ -1,0 +1,49 @@
+{
+ "kind": "assembly",
+ "device": "jetson",
+ "base": "yolo11s.pt",
+ "names": [
+  "insufficient_solder",
+  "excess_solder",
+  "solder_bridge",
+  "solder_void",
+  "missing_component",
+  "shifted_component",
+  "burn",
+  "physical_damage",
+  "oxidation"
+ ],
+ "imgsz": 640,
+ "test": {
+  "precision": 0.7373,
+  "recall": 0.6432,
+  "map50": 0.6612,
+  "map50_95": 0.3669,
+  "per_class_ap50": {
+   "insufficient_solder": 0.9336,
+   "excess_solder": 0.6409,
+   "solder_bridge": 0.8181,
+   "solder_void": 0.8649,
+   "missing_component": 0.9569,
+   "shifted_component": 0.7835,
+   "burn": 0.478,
+   "physical_damage": 0.4059,
+   "oxidation": 0.0686
+  }
+ },
+ "other_formats": {},
+ "current_on_same_test": null,
+ "compared_with": null,
+ "cards": [],
+ "trained_at": "2026-12-27T13:11:55",
+ "epochs_run": 40,
+ "pictures": {
+  "train": 3013,
+  "val": 165,
+  "test": 321
+ },
+ "files": [],
+ "sha256": {
+  "model.onnx": "8db19e26e937fb68ef1a6dd609b61115bfac99921f7d6121d4238afd73ff67a1"
+ }
+}

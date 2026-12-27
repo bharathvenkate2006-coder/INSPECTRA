@@ -32,3 +32,12 @@ Join the grounds of the Pi and the LED supply. Never power LEDs or motors from t
 4. Photograph a ruler with the close-up camera and enter the area as `closeup.fov_mm`.
 5. Put four marks on the bed at known positions, read their pixels in an overview picture, and enter both lists.
 6. Teach a good card, inspect the same card five times (it must pass), then a card with a known fault.
+
+## If the camera head or heat sensor moves into the way
+Two optional positions in `config/default.yaml` (both off at first; measure them on your machine):
+- `overview.park_at: [X, Y]` moves the head aside before the overhead camera takes its picture.
+- `thermal.sensor_at: [X, Y]` is for a heat sensor on the moving beam. The machine drives it over the card before power-on.
+
+Values from the 3D model of the plywood machine (check them on the real one):
+- `park_at: [150, 200, 60]`
+- `sensor_at: [150, 3]` for a card in the middle of the bed, `[50, 68]` for a 100 x 70 mm card in the corner with the stops.

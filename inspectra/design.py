@@ -19,6 +19,7 @@ class Part:
     w: float
     h: float
     package: str = ""
+    turn: float = 0.0                     # degrees, counter-clockwise as in CAD
 
     def rect(self, margin=0.0):
         return self.x - self.w / 2 - margin, self.y - self.h / 2 - margin, self.x + self.w / 2 + margin, self.y + self.h / 2 + margin
@@ -102,8 +103,9 @@ def read_pick_and_place(path, board_height, side="top"):
         pack = r[cp].strip() if cp is not None else ""
         size = next((s for k, s in sorted(PACKAGE_MM.items(), key=lambda t: -len(t[0])) if k.lower() in pack.lower()), None)
         w, h = size or (0, 0)                     # 0 = unknown, measured on the good card
-        if ca is not None and round(float(r[ca] or 0) / 90) % 2: w, h = h, w
-        parts.append(Part(r[cr].strip(), mm(r[cx]), board_height - mm(r[cy]), w, h, pack))
+        turn = float(r[ca] or 0) if ca is not None else 0.0
+        if round(turn / 90) % 2: w, h = h, w
+        parts.append(Part(r[cr].strip(), mm(r[cx]), board_height - mm(r[cy]), w, h, pack, turn % 360))
     return parts
 
 

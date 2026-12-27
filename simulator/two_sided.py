@@ -1,17 +1,17 @@
-"""Invents two-sided boards. Every connection is known, so the copper map can be checked against the truth."""
+"""Invents two-sided boards. Every connection is known, so the program can be checked against the truth."""
 from collections import deque
 import cv2
 import numpy as np
 
 PPM = 20
 SIZE = (80.0, 50.0)
-DEMO = 55                     # which random board the dashboard shows
 STYLES = {"copper": {"board": (36, 72, 26), "track": (62, 140, 205), "pad": (62, 140, 205)},
           "green": {"board": (36, 104, 28), "track": (52, 138, 44), "pad": (70, 165, 215)}}
 
 
 class Board:
     """nets: [{"pads": [(side, x, y)], "tracks": [(side, [(x, y), ...])], "vias": [(x, y)]}] in mm, seen from the top."""
+    PAD = (.6, .5)
 
     def __init__(self, seed=0, nets=14, pitch=1.6, width=.5):
         self.width, self.nets = width, []
@@ -109,7 +109,7 @@ class Board:
         for n in self.nets:
             for x, y in n["vias"]: cv2.circle(img, pt(x, y), int(.55 * PPM), c["pad"], -1)
             for t, x, y in n["pads"]:
-                if t == s: cv2.rectangle(img, pt(x - .6, y - .5), pt(x + .6, y + .5), c["pad"], -1)
+                if t == s: cv2.rectangle(img, pt(x - self.PAD[0], y - self.PAD[1]), pt(x + self.PAD[0], y + self.PAD[1]), c["pad"], -1)
         for n in self.nets:
             for x, y in n["vias"]: cv2.circle(img, pt(x, y), int(.25 * PPM), (14, 14, 14), -1)
         for x, y in ((3, 3), (SIZE[0] - 3, 3), (3, SIZE[1] - 3), (SIZE[0] - 3, SIZE[1] - 3)): cv2.circle(img, pt(x, y), int(1.4 * PPM), (14, 14, 14), -1)
@@ -124,8 +124,85 @@ class Board:
         return [(i, *p) for i, n in enumerate(self.nets) for p in [("top" if s == 0 else "bottom", x, y) for s, x, y in n["pads"]] + [("both", x, y) for x, y in n["vias"]]]
 
 
+# An invented circuit for the connection list. Pin positions are written out here on purpose, apart from the program's own table.
+# ref, package, x, y, rotation, pins {pin: (x, y) seen from the top, y downwards}
+def _two(x, y, dx, dy): return {"1": (x - dx, y - dy), "2": (x + dx, y + dy)}
+
+
+CIRCUIT_PARTS = [
+    ("U1", "SOIC-8", 30, 25, 0, {**{str(i + 1): (27.4, 23.095 + 1.27 * i) for i in range(4)}, **{str(8 - i): (32.6, 23.095 + 1.27 * i) for i in range(4)}}),
+    ("U2", "SOIC-8", 55, 25, 90, {**{str(i + 1): (53.095 + 1.27 * i, 27.6) for i in range(4)}, **{str(8 - i): (53.095 + 1.27 * i, 22.4) for i in range(4)}}),
+    ("R1", "R_0805_2012Metric", 18, 20, 0, _two(18, 20, .95, 0)), ("R2", "R_0805_2012Metric", 18, 32, 180, _two(18, 32, -.95, 0)),
+    ("R3", "1206", 42, 14, 90, _two(42, 14, 0, -1.48)), ("C1", "C_0805_2012Metric", 42, 36, 270, _two(42, 36, 0, .95)),
+    ("C2", "1206", 68, 38, 0, _two(68, 38, 1.48, 0)), ("Q1", "SOT-23", 68, 16, 0, {"1": (67.06, 15.05), "2": (67.06, 16.95), "3": (68.94, 16)}),
+    ("J1", "PinHeader_1x04_P2.54mm", 8, 25, 0, {str(i + 1): (8, 21.19 + 2.54 * i) for i in range(4)})]
+CIRCUIT = [["J1.1", "U1.8", "U2.8", "R3.1", "C2.1"], ["J1.4", "U1.4", "U2.4", "C1.2", "Q1.2", "C2.2"], ["J1.2", "R1.1"], ["R1.2", "U1.3", "R2.1"],
+           ["R2.2", "U1.1", "U2.3"], ["J1.3", "U1.2"], ["U1.6", "C1.1"], ["U2.1", "Q1.1"], ["Q1.3", "R3.2", "U2.6"]]
+
+
+class CircuitBoard(Board):
+    """A bare board made for known parts, so the finished connection list can be compared with the circuit."""
+    PITCH, PAD = .635, (.42, .42)
+
+    def __init__(self, order=0):
+        self.width = .25; q = self.PITCH
+        nx, ny = int((SIZE[0] - 6) / q), int((SIZE[1] - 6) / q)
+        cell = lambda x, y: (int(round((y - 3) / q)), int(round((x - 3) / q)))
+        at = lambda c: (3 + c[1] * q, 3 + c[0] * q)
+        self.pins = {f"{r}.{p}": (xy, r.startswith("J")) for r, *_, pins in CIRCUIT_PARTS for p, xy in pins.items()}
+        used = {}                                              # net -> cells that others must not enter
+        own = {k: i for i, n in enumerate(CIRCUIT) for k in n}
+        keep = lambda c, r: {(y, x) for y in range(c[0] - r, c[0] + r + 1) for x in range(c[1] - r, c[1] + r + 1)}
+        for k, (xy, hole) in self.pins.items():
+            for s in (0, 1) if hole else (0,): used.setdefault(own.get(k, k), set()).update((s, *c) for c in keep(cell(*xy), 2 if hole else 1))
+        for x, y in ((3, 3), (SIZE[0] - 3, 3), (3, SIZE[1] - 3), (SIZE[0] - 3, SIZE[1] - 3)):
+            used.setdefault("holes", set()).update((s, *c) for s in (0, 1) for c in keep(cell(x, y), 3))
+        self.nets, self.missing = [None] * len(CIRCUIT), []
+        for i in np.random.default_rng(order).permutation(len(CIRCUIT)):
+            net, blocked = {"pads": [], "tracks": [], "vias": []}, np.zeros((2, ny, nx), bool)
+            for n, cells in used.items():
+                if n != i:
+                    for s, y, x in cells:
+                        if 0 <= y < ny and 0 <= x < nx: blocked[s, y, x] = True
+            wide = cv2.dilate(blocked.any(0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+            ends = [(cell(*self.pins[k][0]), self.pins[k][1]) for k in CIRCUIT[i]]
+            tree = {(s, *ends[0][0]) for s in ((0, 1) if ends[0][1] else (0,))}
+            mine = {c for e, _ in ends for c in keep(e, 2)}
+            for k, (c, hole) in list(zip(CIRCUIT[i], ends))[1:]:
+                path = self._route(blocked, tree, {(s, *c) for s in ((0, 1) if hole else (0,))}, lambda v: 2 < v[0] < ny - 3 and 2 < v[1] < nx - 3 and not wide[v] and v not in mine, set())
+                if path is None: self.missing.append(k); continue
+                tree.update(path); tree.update((s, *c) for s in ((0, 1) if hole else (0,)))
+                used[i].update((s, y + a, x + b) for s, y, x in path for a in (-1, 0, 1) for b in (-1, 0, 1) if abs(a) + abs(b) < 1)
+                run = [path[0]]
+                for a, b in zip(path, path[1:]):
+                    if a[0] != b[0]:
+                        if len(run) > 1: net["tracks"].append((run[0][0], [at(p[1:]) for p in run]))
+                        net["vias"].append(at(a[1:])); tree.update({(0, *a[1:]), (1, *a[1:])}); run = [b]
+                        used[i].update((s, *v) for s in (0, 1) for v in keep(a[1:], 1))
+                    else: run.append(b)
+                if len(run) > 1: net["tracks"].append((run[0][0], [at(p[1:]) for p in run]))
+            for k, (c, hole) in zip(CIRCUIT[i], ends):
+                xy = self.pins[k][0]
+                net["tracks"].append((0, [xy, at(c)]))                      # from the pad to the grid
+                if hole: net["vias"].append(xy)
+                else: net["pads"].append((0, *xy))
+            self.nets[i] = net
+        for k, (xy, hole) in self.pins.items():
+            if k not in own: self.nets.append({"pads": [] if hole else [(0, *xy)], "tracks": [], "vias": [xy] if hole else []})
+
+    def draw(self, side, style="green", text=False, seed=0, pour=False):
+        return super().draw(side, style, text, seed, pour)
+
+
+def write_parts(path):
+    """The parts list as a CAD program writes it: Y counts upwards."""
+    rows = ["Ref,Package,PosX,PosY,Rot,Side"] + [f"{r},{p},{x},{SIZE[1] - y},{t},top" for r, p, x, y, t, _ in CIRCUIT_PARTS]
+    from pathlib import Path
+    Path(path).write_text("\n".join(rows) + "\n")
+
+
 def errors(board, result, numbers, pours=()):
-    """Compares a copper map with the truth. Returns a list of texts; empty means every connection is right."""
+    """Compares the copper that was found with the truth. Returns a list of texts; empty means every connection is right."""
     bad, seen = [], {}
     for net, side, x, y in board.truth():
         for s in ("top", "bottom") if side == "both" else (side,):

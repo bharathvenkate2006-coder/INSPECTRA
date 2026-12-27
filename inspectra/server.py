@@ -248,39 +248,29 @@ def make_app(cfg=None, hardware=RealHardware):
             curves = {r: {"card": [round(x, 1) for x in c], "good": [round(x, 1) for x in good["parts"][r]["rise"]]} for r, c in run.rises.items() if r in good["parts"]}
             info = {"test": "thermal", "checks": ["thermal"], "times": run.times, "curves": curves, "currents": [round(a, 3) for a in run.currents], "good_current": good["current"],
                     "peak_c": round(run.peak_c, 1), "aborted": run.aborted, "too_small": run.small}
-            return st.store.save(card, j.serial.strip()[:60], v, f, info, {"card": thermal.heat_picture(run.last_frame)}, i.hw.simulated)["id"]
+            return st.store.save(card, j.serial.strip()[:60], v, f, info, {"card": thermal.heat_picture(run.last_frame, marks=f, board_wh=run.board_wh, cfg=i.cfg)}, i.hw.simulated)["id"]
         return st.start("Power-up heat test", card, work)
 
-    # ---------- copper map ----------
+    # ---------- connection list ----------
     @app.post("/api/trace/{side}")
     def scan_side(side: str, j: Job):
         card = find_card(j.card)
         if side not in (*trace.SIDES, "top-only"): raise HTTPException(404, "The sides are top and bottom")
-        if card.get("allow_copy") is not True: raise HTTPException(403, "Locked: the card's owner has not allowed a copper map")
-        if side == "top-only": return st.start("Copper map: one side only", card, lambda i: i.trace_map(card) and None)
+        if card.get("allow_copy") is not True: raise HTTPException(403, "Locked: the card's owner has not allowed a connection list")
+        if side == "top-only": return st.start("Connection list: one side only", card, lambda i: i.trace_map(card) and None)
         def work(i): st.place(card, [], side); i.trace_side(card, side)
-        return st.start(f"Copper map: scanning the {side}", card, work)
+        return st.start(f"Connection list: scanning the {side}", card, work)
 
     @app.get("/api/trace/{cid}")
     def trace_result(cid: str):
         f = traces(find_card(cid)["id"]) / "result.json"
-        if not f.exists(): raise HTTPException(404, "There is no copper map of this board yet")
+        if not f.exists(): raise HTTPException(404, "There is no connection list of this board yet")
         return json.loads(f.read_text())
 
     @app.get("/api/trace/{cid}/connections.csv")
     def trace_csv(cid: str):
         cid = find_card(cid)["id"]; trace_result(cid)
         return FileResponse(traces(cid) / "connections.csv", filename=f"{cid}-connections.csv", headers={"Cache-Control": "no-cache"})
-
-    @app.get("/api/trace/{cid}/{side}.png")
-    def trace_picture(cid: str, side: str, net: int = 0):
-        cid = find_card(cid)["id"]; result = trace_result(cid)
-        if side != "both" and side not in result["sides"]: raise HTTPException(404, "This side was not scanned")
-        f, head = traces(cid), {"Cache-Control": "no-cache"}
-        if not net: return FileResponse(f / f"map_{side}.png", headers=head)
-        with np.load(f / "nets.npz") as z: numbers = {s: z[s] for s in result["sides"]}
-        img = trace.show_net(numbers[side], net) if side != "both" else trace.one_diagram(result, numbers, numbers["top"].shape[1] / result["width"], net)
-        return Response(cv2.imencode(".png", img)[1].tobytes(), media_type="image/png", headers=head)
 
     # ---------- machine ----------
     @app.post("/api/stop")
@@ -308,7 +298,7 @@ def make_app(cfg=None, hardware=RealHardware):
     def camera(which: str):
         i = idle()
         if which not in ("overview", "closeup"): raise HTTPException(404)
-        img = i.hw.overview() if which == "overview" else i.hw.closeup()
+        img = i.overview() if which == "overview" else i.hw.closeup()
         from .filters import sharpness
         return Response(cv2.imencode(".jpg", img)[1].tobytes(), media_type="image/jpeg", headers={"X-Sharpness": f"{sharpness(img):.0f}", "Cache-Control": "no-store"})
 

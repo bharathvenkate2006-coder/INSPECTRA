@@ -1,7 +1,7 @@
 # Inspecting a protected card
 
 For cards that belong to somebody else and must not be copied or sent anywhere. Start from the profile
-`config/cards/protected_card.yaml`: cloud and copper map are locked, and the power-up test refuses to run while a value is missing.
+`config/cards/protected_card.yaml`: cloud and connection list are locked, and the power-up test refuses to run while a value is missing.
 
 ## Ask the card's owner
 1. The card's full name and part number.

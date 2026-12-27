@@ -16,6 +16,7 @@ machine:
 
 overview:                     # fixed overhead camera, sees the whole bed
   source: 1                   # OpenCV index, or picamera:1
+  park_at: null               # [X, Y] or [X, Y, Z] where the head does not hide the card; null = do not move
   size_px: [1500, 1000]
   # Four image points (px) and the machine positions (mm) they correspond to. MEASURE.
   image_points: [[0, 0], [1500, 0], [1500, 1000], [0, 1000]]
@@ -63,8 +64,11 @@ thermal:
   hot_delta_c: 6.0            # hotter than the good card by this much
   cold_delta_c: 5.0           # cooler than the good card by this much
   relative: 0.35              # and by at least this fraction of the good card's rise
+  wet_delta_c: 1.2            # cooler than the good card before power-on: maybe wet
+  first_heat_c: 1.5           # after an early switch-off: a rise that shows where the short is
   abort_c: 85                 # switches power off at this temperature
   fov_mm: [120, 90]           # MEASURE: area seen by the MLX90640
+  sensor_at: null             # [X, Y] that puts the sensor over the card, if it rides on the moving beam; null = fixed sensor
   supply_port: null           # address of a programmable (SCPI) power supply, e.g. /dev/ttyACM0
 
 models:

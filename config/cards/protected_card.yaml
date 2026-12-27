@@ -4,8 +4,8 @@ id: protected_card
 name: Protected card (template)
 stage: assembled              # assembled or bare
 allow_cloud: false            # owner's permission to send pictures off this network
-allow_copy: false             # owner's permission to make a copper map (it shows how the circuit is built)
-two_sided: true               # the copper map needs a bare board with copper on both sides
+allow_copy: false             # owner's permission to make a connection list (it shows how the circuit is built)
+two_sided: true               # the connection list needs a bare board with copper on both sides
 pad_finish: gold              # colour of bare pads: gold (or copper), or silver
 size_mm: null                 # board size, needed only to load a bare board from Gerber alone
 design:                       # optional files, paths relative to this folder

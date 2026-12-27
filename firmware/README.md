@@ -9,7 +9,7 @@ already supported, so adding Z needs only a motor, a driver and the settings bel
 
 | Setting | Meaning | Value |
 |---|---|---|
-| `$100` `$101` `$102` | steps per mm for X, Y, Z | motor steps x microsteps / screw lead. Example: 200 x 16 / 8 mm = 400 |
+| `$100` `$101` `$102` | steps per mm for X, Y, Z | motor steps x microsteps / screw lead. Example: 200 x 16 / 8 mm = 400. The plywood machine uses 400 for X and Y, and 1600 for Z (2 mm screw) |
 | `$110` `$111` | fastest X, Y speed | start at 2500 mm/min |
 | `$112` | fastest Z speed | start at 300 mm/min |
 | `$120` `$121` `$122` | acceleration | start at 100, 100, 30 |

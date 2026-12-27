@@ -1,0 +1,21 @@
+# Real photographs of corroded boards, picked and labelled by eye. The public set has 71 pictures with this label, but most
+# are collages with black squares and false colours, or repeats of one board. Boxes: left, top, right, bottom as shares of the picture.
+# "crust" marks pieces of pure corrosion that are blended into other training pictures.
+# "part" was fixed before the first training. Pictures of one board are always in the same part.
+photos:
+  - {file: zurab_bga__2024-04-18_16-03-35_png, part: train, boxes: [[.37, .43, .85, .73]], crust: [[.42, .45, .72, .70]]}
+  - {file: zurab_bga__2024-04-18_16-08-44_png__part1, part: train, boxes: [[.31, .19, .89, .48]]}
+  - {file: zurab_bga__2024-04-18_16-09-23_png__part0, part: train, boxes: [[.24, .33, .74, .42], [.53, .42, .72, .62], [.79, .43, .98, .59], [.03, .75, .40, .97]], crust: [[.24, .33, .58, .42]]}
+  - {file: zurab_bga__2024-04-18_16-14-10_png, part: train, boxes: [[.05, .01, .93, .45]], crust: [[.05, .03, .33, .28], [.33, .03, .62, .25]]}
+  - {file: zurab_bga__2024-04-18_16-12-15_png__part0, part: train, boxes: [[.42, .38, .98, .72]]}
+  - {file: zurab_bga__2024-04-18_16-21-12_png__part1, part: train, boxes: [[.27, .01, .54, .24], [.22, .24, .69, .45], [.38, .47, .94, .86]]}
+  - {file: zurab_bga__2024-04-18_17-31-56_png, part: train, boxes: [[.42, .40, .75, .82]], crust: [[.53, .42, .66, .72]]}
+  - {file: zurab_bga__2024-04-20_06-34-19_png__part0, part: train, boxes: [[.35, .60, .56, .80], [.0, .79, .62, .90]], crust: [[.40, .61, .53, .78], [.08, .81, .35, .90]]}
+  - {file: commons_pcb_corrosion, part: train, boxes: [[.02, .08, .45, .50], [.28, .42, .75, .72], [.60, .02, 1.0, .50], [.85, .80, .95, .95]], crust: [[.41, .50, .58, .63], [.66, .59, .75, .70], [.40, .44, .50, .58], [.50, .40, .62, .50]]}
+  - {file: zurab_bga__2024-04-18_17-31-14_png__part1, part: val, boxes: [[.25, .33, .89, .66]]}
+  - {file: commons_polysix, part: val, boxes: [[.80, .48, .92, .62]]}
+  - {file: zurab_bga__2024-04-22_11-42-27_png, part: test, boxes: [[.50, .10, .62, .42], [.60, .35, .74, .73], [.48, .55, .66, 1.0], [.20, .18, .36, .34]]}
+  - {file: zurab_bga__2024-04-18_16-20-09_png__part0, part: test, boxes: [[.0, .38, .48, .56], [.40, .23, .62, .33]]}
+  - {file: zurab_bga__2024-04-18_16-20-22_png__part1, part: test, boxes: [[.0, .41, .25, .65], [.25, .41, .44, .63], [.41, .29, .71, .64], [.57, .16, .95, .29]]}
+  - {file: zurab_bga__2024-04-18_17-20-43_png, part: test, boxes: [[.17, .22, .78, .58]]}
+  - {file: commons_varta, part: test, boxes: [[.42, .18, .76, .66], [.20, .62, .62, .80]]}

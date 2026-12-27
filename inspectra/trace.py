@@ -1,4 +1,4 @@
-"""Copper map of a two-sided bare board: which points are connected to each other.
+"""Reads the copper of a two-sided bare board: which points are connected to each other. netlist.py adds the parts.
 
     1. Find the copper and the holes in the picture of each side.
     2. Turn the bottom picture over and lay it on the top one; the holes show how.
@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import cv2
 import numpy as np
+from . import netlist
 
 SIDES = ("top", "bottom")
 
@@ -240,7 +241,7 @@ def _doubts(lab, text, ppm, side):
 def connect(top_img, bottom_img, ppm, finish="gold"):
     """The whole job. Returns (result, net number picture of each side in top coordinates).
 
-    bottom_img = None makes a map of the top alone. Then nobody knows where a hole leads, and the result says so."""
+    bottom_img = None reads the top alone. Then nobody knows where a hole leads, and the result says so."""
     one = bottom_img is None
     H, W = top_img.shape[:2]
     size = [(i.shape[1] / ppm, i.shape[0] / ppm) for i in (top_img, bottom_img) if i is not None]
@@ -305,44 +306,7 @@ def connect(top_img, bottom_img, ppm, finish="gold"):
     return result, {s: number[lab[s]] for s in result["sides"]}
 
 
-# ---------- pictures and files ----------
-def colour_map(numbers):
-    n = int(numbers.max()) + 1
-    hue = (np.arange(n) * 0.618034 * 180) % 180
-    lut = cv2.cvtColor(np.dstack([hue, np.full(n, 170), np.where(np.arange(n) % 2, 245, 190)]).astype(np.uint8), cv2.COLOR_HSV2BGR)[0]
-    lut[0] = (24, 27, 24)
-    return lut[numbers]
-
-
-def show_net(numbers, net):
-    out = np.full((*numbers.shape, 3), (24, 27, 24), np.uint8)
-    out[numbers > 0] = (70, 78, 70)
-    out[numbers == net] = (80, 220, 255)
-    return out
-
-
-def one_diagram(result, numbers, ppm, net=0):
-    """Both sides in one drawing, seen from the top: top copper red, bottom copper blue, holes white."""
-    H, W = numbers["top"].shape
-    out = np.full((H, W, 3), (24, 27, 24), np.float32)
-    colours = {"bottom": (235, 150, 60), "top": (75, 85, 240)}
-    for side in ("bottom", "top"):                       # the top lies above, slightly see-through
-        if side not in numbers: continue
-        n = numbers[side]
-        large = np.isin(n, [k["id"] for k in result["nets"] if side in k["area_sides"]])
-        strength = np.where(n == 0, 0, np.where(large, .22, .85)).astype(np.float32)
-        colour = np.full((H, W, 3), colours[side], np.float32)
-        if net:
-            strength = np.where(n == 0, 0, np.where(n == net, np.where(large, .5, 1), .25)).astype(np.float32)
-            colour[n != net] = (95, 100, 95)
-        out += (colour - out) * strength[..., None]
-    out = out.astype(np.uint8).copy()
-    for x, y, d in result["drill"]:
-        c, r = (int(x * ppm), int(y * ppm)), int(d / 2 * ppm)
-        cv2.circle(out, c, r, (12, 12, 12), -1); cv2.circle(out, c, r + 2, (235, 235, 235), 2, cv2.LINE_AA)
-    return out
-
-
+# ---------- files ----------
 def to_csv(result):
     f = io.StringIO(); w = csv.writer(f, lineterminator="\n")
     w.writerow(["net", "point", "side", "x_mm", "y_mm", "type"])
@@ -354,8 +318,6 @@ def to_csv(result):
 def save(folder, result, numbers):
     folder = Path(folder)
     np.savez_compressed(folder / "nets.npz", **{s: n.astype(np.uint16) for s, n in numbers.items()})
-    for s, n in numbers.items(): cv2.imwrite(str(folder / f"map_{s}.png"), colour_map(n))
-    ppm = numbers["top"].shape[1] / result["width"]
-    cv2.imwrite(str(folder / "map_both.png"), one_diagram(result, numbers, ppm))
-    (folder / "connections.csv").write_text(to_csv(result))
-    (folder / "result.json").write_text(json.dumps(result))       # last: its presence means the map is complete
+    for old in folder.glob("map_*.png"): old.unlink()             # pictures made by versions before the connection list
+    (folder / "connections.csv").write_text(netlist.to_csv(result["netlist"]) if result.get("netlist") else to_csv(result))
+    (folder / "result.json").write_text(json.dumps(result))       # last: its presence means the list is complete

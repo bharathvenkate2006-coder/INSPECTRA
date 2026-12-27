@@ -6,6 +6,10 @@ runs/
 *.pt
 .env
 .pytest_cache/
+*.log
+.claude/
+*.key
+*.pem
 
 # private: never publish
 config/cards/private_*

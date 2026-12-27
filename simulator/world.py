@@ -34,7 +34,11 @@ VISUAL_FAULTS = {
     "reversed_ic": "U2 fitted the wrong way round", "solder_bridge": "Solder bridge on U1 pins",
     "scratch": "Scratch across the board", "open_track": "Track cut", "short": "Copper short between tracks",
 }
-THERMAL_FAULTS = {"overheating_part": "Q1 runs too hot", "dead_part": "U3 stays cold", "short_part": "C2 is shorted and heats up"}
+THERMAL_FAULTS = {"overheating_part": "Q1 runs too hot", "dead_part": "U3 stays cold", "short_part": "C2 is shorted and heats up",
+                  "hot_track": "Shorted track gets hot between the parts", "hot_connector": "Bad joint on connector J1 gets hot",
+                  "broken_supply": "Broken supply track: Q1, D1, U2 and R6 stay cold", "no_supply": "Card gets no supply at all",
+                  "loose_joint": "Loose joint: the current keeps dropping out", "wet_spot": "Moisture on the card"}
+NO_SUPPLY = ("Q1", "D1", "U2", "R6")
 
 
 def _pt(x, y):
@@ -175,6 +179,8 @@ class SimWorld:
         if "overheating_part" in self.faults: out["Q1"] = 48.0
         if "dead_part" in self.faults: out["U3"] = 0.3
         if "short_part" in self.faults: out["C2"] = 40.0
+        if "broken_supply" in self.faults: out.update({r: 0.2 for r in NO_SUPPLY})
+        if "no_supply" in self.faults: out = {r: 0.0 for r in out}
         return out
 
     def thermal_frame(self):
@@ -186,11 +192,18 @@ class SimWorld:
         for ref, _, x, y, w, h, *_ in PARTS:
             s = max(w, h) / 2 + 1.2
             img += rises[ref] * grow * np.exp(-(((gx - x) ** 2 + (gy - y) ** 2) / (2 * s ** 2)))
+        spot = lambda x, y, s: np.exp(-(((gx - x) ** 2 + (gy - y) ** 2) / (2 * s ** 2)))
+        if "hot_track" in self.faults: img += 28 * grow * spot(74, 8, 3.5)
+        if "hot_connector" in self.faults: img += 25 * grow * spot(43, 64, 3.5)
+        if "wet_spot" in self.faults: img -= 2.5 * spot(66, 54, 6)            # evaporating water cools the card
         return (img + self.rng.normal(0, .25, img.shape)).astype(np.float32)
 
     def current(self):
         if not self.power_on: return 0.0
-        return .42 + (.35 if "short_part" in self.faults else 0) + (.15 if "overheating_part" in self.faults else 0) - (.05 if "dead_part" in self.faults else 0)
+        if "no_supply" in self.faults: return .002
+        amps = .42 + (.35 if "short_part" in self.faults else 0) + (.15 if "overheating_part" in self.faults else 0) - (.05 if "dead_part" in self.faults else 0)
+        amps += (.2 if "hot_track" in self.faults else 0) - (.17 if "broken_supply" in self.faults else 0)
+        return amps * (.5 if "loose_joint" in self.faults and self.rng.random() < .25 else 1)
 
 
 class SimLink:

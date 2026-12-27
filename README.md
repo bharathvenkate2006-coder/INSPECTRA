@@ -29,28 +29,51 @@ The real program in `inspectra/` works without that folder, and simulated result
 4. **Heat test** page, "Demo card": *Record good card*, tick "Q1 runs too hot", *Power on and test*.
 5. **History** page: decide on findings and open the PDF report.
 
-## Copper map of a two-sided bare board
-![Copper map: each colour is one connection](docs/images/copper-map.jpg)
-*Left: scanned top and bottom (simulated board). Right: the map. The bottom map is shown mirrored, as if you look through the board.*
+## What the heat test finds
+It compares a powered card with a recorded good card, so it needs that recording first.
 
-The camera scans the top, you turn the board over, and it scans the bottom. The holes show how the sides fit together. The result is
-a map of each side in colours, one colour per net, and a list of connected points (CSV).
+| Fault | What the program sees | Result |
+|---|---|---|
+| Shorted or overloaded part | The part is hotter | FAIL |
+| Bad joint on a connector or large part | The part is hotter | FAIL |
+| Shorted, cracked or burnt track | A hot place beside the parts | FAIL, or REVIEW when it is only a little hotter |
+| Broken supply track or joint | Several parts stay cold together | FAIL |
+| No supply at all | Almost no current | FAIL |
+| Short that trips the current limit | Power goes off; the first warm place is shown if it warmed enough | FAIL |
+| Dead part | One part stays cold | FAIL, or REVIEW for a part under about 6 mm |
+| Loose or cracked joint | The current jumps | REVIEW |
+| Moisture | A cool place before power-on | REVIEW |
+
+It does **not** find faults that change neither heat nor current: corrosion that still conducts, a damaged coating, a thin crack,
+a signal track that carries almost no current. Lay the card in the same place each time. Good patterns recorded with an older version
+still work, but record them again to use the checks for tracks and moisture.
+
+These checks were tried only in the simulator, with invented temperatures. The limits are in `config/default.yaml` under `thermal`
+and must be set again with the real camera and real cards.
+
+## Connection list of a two-sided bare board
+The camera scans the top, you turn the board over, and it scans the bottom. Together with the parts list, the program writes which pins
+are connected, for example `R1.2 - U1.3`. Use it as a **draft** to draw the schematic in a CAD program such as KiCad.
+It is not a finished schematic, and it needs the **bare** board: on an assembled board the parts hide the copper.
 
 1. Copy a card profile and set `stage: bare`, `two_sided: true`, and `pad_finish: gold` or `silver`.
-2. Set `allow_copy: true` **only if the board is yours or its owner agreed in writing**: the map shows how the circuit is built.
-3. **Copper map** page: *Scan top side*, turn the board over like a page, *Scan bottom side*.
-4. Choose *One diagram* (top copper red, bottom copper blue) or *Side by side*. This is the copper layout, not a schematic with symbols.
+2. Set `allow_copy: true` **only if the board is yours or its owner agreed in writing**: the list shows how the circuit is built.
+3. Set `design: pick_and_place` to a CSV with the columns *Ref, Package, PosX, PosY, Rot, Side* (KiCad: *File > Fabrication Outputs > Component Placement*).
+   Positions are in mm from the lower left corner of the board. For a board without files, measure the parts and write the CSV yourself.
+   Without this file the list has positions only.
+4. **Connection list** page: *Scan top side*, turn the board over like a page, *Scan bottom side*. *Save list (CSV)* saves it.
 
-![Both sides in one diagram: top copper red, bottom copper blue](docs/images/one-diagram.jpg)
+Known packages: chip parts 0402 to 2512, SMA/SMB/SMC, SOD, SOT-23, SOT-223, SOIC, SSOP, TSSOP, MSOP, DIP and one-row connectors.
+For any other package the pads are listed as `?1`, `?2`: they are not the real pin numbers.
 
-**Only one side available?** Scan it as the top and press *Only one side?*. For a board with copper on one side the map is complete.
-For a two-sided board, connections through the other side are missing, so one real net can appear as several; the page says so.
+**Only one side available?** Scan it as the top and press *Only one side?*. Connections through the other side are then missing, and the page says so.
 
-Limits: it sees only the two outer sides, so a board with inner layers gives an incomplete map. A hole with copper on both sides is taken
-to be connected. Copper hidden below white print is guessed and marked "?". Black boards are not supported. The holes must not be
-symmetrical, otherwise the sides cannot be joined safely and the program refuses. Check important connections with a multimeter.
+Limits: it sees only the two outer sides, so a board with inner layers gives an incomplete list. A hole with copper on both sides is taken
+to be connected. Copper hidden below white print is guessed and listed under *Please check*. Black boards are not supported. The holes must
+not be symmetrical, otherwise the sides cannot be joined safely and the program refuses. Pin 1 follows the KiCad directions; other CAD
+programs may turn parts differently. **Check the list with a multimeter.**
 
-It was tested on random simulated boards whose connections are known, not yet on a real board.
+It was tested on simulated boards whose connections are known, not yet on a real board.
 
 ## Modules
 | Module | File |
@@ -64,7 +87,7 @@ It was tested on random simulated boards whose connections are known, not yet on
 | Check 1: compare with the design | `inspectra/compare.py` |
 | Check 2: anomaly AI, good cards only | `inspectra/anomaly.py` |
 | Check 3: YOLO | `inspectra/detector.py` |
-| Copper map of a two-sided board | `inspectra/trace.py` |
+| Connection list of a two-sided board | `inspectra/trace.py`, `inspectra/netlist.py` |
 | PASS / FAIL / REVIEW rules | `inspectra/verdict.py` |
 | Power-up heat test | `inspectra/thermal.py` |
 | Model approval | `inspectra/registry.py` |
@@ -81,8 +104,8 @@ Copy `config/cards/protected_card.yaml`, give it a new `id` and `name`, set `sta
 and add design files if you have them. Without a pick-and-place file, parts are found from the picture and named P1, P2...
 
 ## Training
-    training/download_data.sh
-    .venv/bin/python -m training.prepare_data bare
+    training/download_data.sh                        (about 1 GB)
+    .venv/bin/python -m training.prepare_data bare   (or: assembly)
     .venv/bin/python -m training.train bare pi       (or: jetson; or: assembly)
 
 On a computer with ROS, put `env -u PYTHONPATH` in front. A new model is a *candidate*. It works only after
@@ -102,17 +125,31 @@ Bare boards: 3,603 training pictures of 7 boards, tested on 965 pictures of 2 bo
 The Jetson model misses fewer defects overall but gives more false alarms and is weak on shorts. The comparison with the design file
 also looks for shorts, so load the Gerber file whenever you have it.
 
-Assembled boards: only 128 training pictures (public set *Defects > Set_4*, CC BY 4.0), tested on 36 others.
+### Assembled boards, results on 27 December 2026
+3,013 training pictures, tested on 321 pictures of other boards. Pictures: public set *pcb-solder-defect-detection* by ParsaVictor,
+and a few hand-marked photographs of corroded boards.
 
-| Model for | Network | mAP50 | Precision | Recall | Misplaced part (AP50) | Dry joint | Short | Board damage |
-|---|---|---|---|---|---|---|---|---|
-| Raspberry Pi | YOLO11n, 480 px | 36% | 62% | 38% | **90%** | 33% | 20% | 0% |
-| Raspberry Pi, 8-bit version | YOLO11n, 480 px | 37% | 62% | 41% | **90%** | 33% | 25% | 0% |
-| Jetson | YOLO11s, 640 px | 36% | 68% | 35% | **86%** | 27% | 31% | 0% |
+| Model for | Network | mAP50 | Precision | Recall |
+|---|---|---|---|---|
+| Raspberry Pi | YOLO11n, 480 px | 57% | 59% | 58% |
+| Raspberry Pi, 8-bit version | YOLO11n, 480 px | 56% | 64% | 51% |
+| Jetson | YOLO11s, 640 px | 66% | 74% | 64% |
 
-They are useful for misplaced parts only. **Do not rely on them for solder faults or damage.** For those, use the comparison
-with a good card, and collect your own pictures. Both models also raise false alarms on correct parts, so the machine runs the model on
-the good card's picture too and ignores what it reports there.
+| AP50 for each defect | Raspberry Pi | Jetson |
+|---|---|---|
+| Too little solder | 91% | 93% |
+| Too much solder | 64% | 64% |
+| Solder bridge (short) | 81% | 82% |
+| Hole in the solder | 72% | 86% |
+| Missing part | 96% | 96% |
+| Shifted part | 61% | 78% |
+| Burn | 29% | 48% |
+| Physical damage | 13% | 41% |
+| Oxidation | 8% | 7% |
+
+**Do not rely on these models for burns, physical damage or oxidation.** There are too few public pictures of them (only 5 test photographs
+of oxidation, from few boards). For those, use the comparison with a good card, and collect your own pictures.
+The machine also runs the model on the good card's picture and ignores what it reports there, because the models raise some false alarms.
 
 These figures come from public pictures, not from your own camera or cards. Speed on a real Pi or Jetson has not been measured;
 run `python -m inspectra.benchmark` there.
@@ -161,4 +198,8 @@ It comes without any warranty.
 
 Parts made by others:
 - Ultralytics YOLO is AGPL-3.0. Selling a closed product needs their commercial licence or a different detector.
-- Bare-board pictures: `itsyoboieltr/pcb` on Hugging Face (listed as MIT). Assembled pictures: Roboflow "Defects" by Diplom (CC BY 4.0; credit required).
+- Bare-board pictures: `itsyoboieltr/pcb` on Hugging Face (listed as MIT). Assembled pictures: `ParsaVictor/pcb-solder-defect-detection` on Hugging Face,
+  for research, education and internal use only. Ask its author before you sell the models or share the pictures.
+- Photographs of corroded boards from Wikimedia Commons: *PCB corrosion* by Binarysequence (CC BY-SA 3.0),
+  *Polysix Battery corroded KLM367A* by Untergeek (CC BY-SA 4.0), *NiCd VARTA battery leakage* by John R. Southern (CC BY-SA 2.0).
+  Some corroded boards inside the ParsaVictor set look like pictures from repair shops, and their rights are not clear.

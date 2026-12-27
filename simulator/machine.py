@@ -1,7 +1,7 @@
 """The simulated machine. It has the same functions as inspectra.hardware.RealHardware."""
 import time
 from inspectra.cnc import Grbl
-from .two_sided import DEMO, Board
+from .two_sided import CircuitBoard
 from .world import THERMAL_FAULTS, VISUAL_FAULTS, SimLink, SimWorld
 
 
@@ -17,7 +17,7 @@ class SimHardware:
     def place(self, card, faults=(), seed=None, side="top"):
         """Puts another simulated card on the bed."""
         seed, picture = int(time.time()) % 100000 if seed is None else seed, None
-        if card.get("two_sided"): picture = Board(DEMO).draw(side, "green", text=True, seed=seed, pour=side == "bottom")
+        if card.get("two_sided"): picture = CircuitBoard().draw(side, "green", text=True, seed=seed, pour=side == "bottom")
         self.world = SimWorld(self.cfg, faults, stage=card["stage"], seed=seed, picture=picture)
 
     def overview(self): return self.world.overview()

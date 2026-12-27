@@ -6,7 +6,7 @@ import threading
 import time
 import cv2
 import numpy as np
-from . import compare as cmp, thermal, trace
+from . import compare as cmp, netlist, thermal, trace
 from .align import locate
 from .anomaly import AnomalyModel
 from .board import BoardPose, find_board, flip_pose, overview_homography
@@ -44,6 +44,15 @@ class Inspector:
     def _check_stop(self):
         if self.stop_flag.is_set(): raise Stopped("The scan was stopped")
 
+    def _go(self, xy):
+        """Moves the head to a fixed place, if the settings name one."""
+        if xy: self.hw.cnc.move(*xy)
+
+    def overview(self):
+        """Overview picture, with the head out of the camera's view."""
+        self._go(self.cfg["overview"].get("park_at"))
+        return self.hw.overview()
+
     def _capture(self, xy):
         """Moves, takes a picture, and repeats it if it is blurred."""
         s, best = self.cfg["scan"], None
@@ -76,7 +85,7 @@ class Inspector:
 
     def look(self):
         """Overview picture and the board's place on the bed."""
-        img = self.hw.overview()
+        img = self.overview()
         pose = find_board(img, self.H)
         self.emit("board", width=pose.width, height=pose.height, angle=pose.angle_deg, x=pose.x, y=pose.y)
         return img, pose
@@ -139,15 +148,15 @@ class Inspector:
         return cv2.warpAffine(full, a, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
 
     def trace_side(self, card, side):
-        """Copper map: scans one side. After the bottom, both sides are joined."""
-        if card["stage"] != "bare" or not card.get("two_sided"): raise ValueError("The copper map needs a card profile with stage: bare and two_sided: true")
-        if card.get("allow_copy") is not True: raise PermissionError("Locked: the card's owner has not allowed a copper map (allow_copy in the card profile)")
+        """Connection list: scans one side. After the bottom, both sides are joined."""
+        if card["stage"] != "bare" or not card.get("two_sided"): raise ValueError("The connection list needs a card profile with stage: bare and two_sided: true")
+        if card.get("allow_copy") is not True: raise PermissionError("Locked: the card's owner has not allowed a connection list (allow_copy in the card profile)")
         self.stop_flag.clear()
         folder = Path(self.cfg["data_dir"]) / "trace" / card["id"]
         if side == "bottom" and not (folder / "top.png").exists(): raise ValueError("Scan the top side first")
         image = self.photograph()
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "result.json").unlink(missing_ok=True)              # an old map must not pass for the new board
+        (folder / "result.json").unlink(missing_ok=True)              # an old list must not pass for the new board
         if side == "top":
             trace.read_side(image, self.ppm, card.get("pad_finish", "gold"))     # complain now, not after the board was turned
             cv2.imwrite(str(folder / "top.png"), image)
@@ -157,13 +166,18 @@ class Inspector:
         return self.trace_map(card, image)
 
     def trace_map(self, card, bottom=None):
-        """Makes the map from the saved top side, with the bottom side or without it."""
+        """Makes the list from the saved top side, with the bottom side or without it."""
         folder = Path(self.cfg["data_dir"]) / "trace" / card["id"]
-        if card.get("allow_copy") is not True: raise PermissionError("Locked: the card's owner has not allowed a copper map (allow_copy in the card profile)")
+        if card.get("allow_copy") is not True: raise PermissionError("Locked: the card's owner has not allowed a connection list (allow_copy in the card profile)")
         if not (folder / "top.png").exists(): raise ValueError("Scan the top side first")
         (folder / "result.json").unlink(missing_ok=True)
         result, numbers = trace.connect(cv2.imread(str(folder / "top.png")), bottom, self.ppm, card.get("pad_finish", "gold"))
         result["scanned_at"] = time.strftime("%Y-%m-%d %H:%M")
+        file = (card.get("design") or {}).get("pick_and_place")
+        if file:
+            read = {side: read_pick_and_place(Path(card.get("folder", ".")) / file, result["height"], side) for side in trace.SIDES}
+            if read["top"] == read["bottom"]: read["bottom"] = []             # the file names no side: all parts are on top
+            result["netlist"] = netlist.build(result, numbers, [(p, side) for side, parts in read.items() for p in parts], self.ppm)
         trace.save(folder, result, numbers)
         return result
 
@@ -406,6 +420,7 @@ class Inspector:
         self.stop_flag.clear()
         d = Design.load(self.refs, card["id"])
         if d is None or not d.parts: raise RuntimeError("Teach the good card first, so the program knows where the parts are")
+        self._go(self.cfg["thermal"].get("sensor_at"))
         return d, thermal.run_test(self.hw, card, d.parts, (d.width, d.height), self.cfg, on_sample, self.stop_flag.is_set)
 
     def heat_teach(self, card, on_sample=None):
